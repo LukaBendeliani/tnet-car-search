@@ -1,46 +1,118 @@
-# Getting Started with Create React App
+# მანქანების ძებნა
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+myauto.ge-სთან თავსებადი ფრონტი მანქანების ძებნისთვის — ფილტრებით, სორტირებით, პაგინაციით და მობილური ლეიაუტით.
 
-## Available Scripts
+## ტექნოლოგიები
 
-In the project directory, you can run:
+- **React 19** + **TypeScript**
+- **Tailwind CSS 3** (არბიტრალური ფერების მნიშვნელობებით, ცალკე `ink`/`brand` ტოკენებით **არ** იყენებს)
+- **Create React App** (`react-scripts 5`)
+- მონაცემები: `api2.myauto.ge` და `static.my.ge`-ს საჯარო ენდპოინტები
 
-### `npm start`
+## სტარტი
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+```bash
+npm install
+npm start
+```
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+შემდეგ გახსენი [http://localhost:3000](http://localhost:3000).
 
-### `npm test`
+## ბილდი
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```bash
+npm run build
+```
 
-### `npm run build`
+CI მოდიც გადის სუფთად — TypeScript და ESLint წესები ბილდის დროს enforced-ია.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## API
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+ფრონტი პირდაპირ ლაპარაკობს myauto-ს API-სთან:
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+| ენდპოინტი | მიზანი |
+| --- | --- |
+| `GET https://static.my.ge/myauto/js/mans.json` | მწარმოებლების სია (კარი/სპეც/მოტო ფლაგებით) |
+| `GET https://api2.myauto.ge/ka/getManModels?man_id={n}` | მოდელების სია მწარმოებლის მიხედვით |
+| `GET https://api2.myauto.ge/ka/cats/get` | კატეგორიების სია |
+| `GET https://api2.myauto.ge/ka/products/?...` | პროდუქტების სიის გვერდი (30 ერთეული, `meta.last_page`-ით) |
+| `GET https://api2.myauto.ge/ka/products/count?...` | მხოლოდ შედეგების ჯამური რაოდენობა (`{ data: [{ count: N }] }`) |
 
-### `npm run eject`
+ძებნის პარამეტრები (`src/api/client.ts` → `buildProductsParams`):
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+- `TypeID` — 0 (კარი) / 1 (სპეც) / 2 (მოტო)
+- `ForRent` — 0 (იყიდება) / 1 (ქირავდება)
+- `Mans` — `man_id` ან `man_id.model_id.model_id`, რამდენიმე ნაკრები `-`-ით გაერთიანდება
+- `Cats` — `category_id.category_id`
+- `PriceFrom`, `PriceTo`
+- `CurrencyID` — 1 GEL, 2 USD
+- `Period` — `1h | 3h | 6h | 12h | 24h | 1d | 2d | ...`
+- `SortOrder` — 1..6
+- `VipTypeId` — 10 / 15 / 20 (VIP / VIP+ / S-VIP)
+- `Page` — გვერდი (1...n)
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+სურათის URL ფორმატი: `https://static.my.ge/myauto/photos/{photo}/thumbs/{car_id}_{n}.jpg?v={photo_ver}`.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+## სტრუქტურა
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+```
+src/
+├── api/
+│   ├── client.ts         # fetch wrapper-ი, URL ბილდერი, ენდპოინტების ფუნქციები
+│   ├── types.ts          # API-ის ტიპები (ApiProduct, ApiProductsMeta...)
+│   ├── adapt.ts          # ApiProduct → DisplayCar (ფასი, განბაჟება, სტიკერები)
+│   └── lookups.ts        # ID → ქართული სახელის რუკები (fuel/gear/location/stickers)
+├── components/
+│   ├── filters/          # FilterSidebar, DealTypeToggle, PriceRange, MobileFilterDrawer
+│   ├── icons/            # ყველა SVG ხატულა (Hot, Heart, Compare, Edit, ფლაგი...)
+│   ├── layout/           # Header, Logo, Breadcrumb
+│   ├── listings/         # CarCard, CarList, Pagination
+│   └── ui/               # ხელახლა გამოყენებადი UI (Select)
+├── hooks/
+│   ├── useAsync.ts       # ზოგადი race-safe ლოადერი
+│   ├── useManufacturers.ts
+│   ├── useCategories.ts
+│   ├── useProducts.ts
+│   └── usePreviewCount.ts # ცოცხალი ღილაკის count, debounced
+├── types/                # FilterState, VehicleType, Currency...
+├── utils/                # formatNumber / formatPrice / onlyDigits
+├── App.tsx
+└── index.tsx
+```
 
-## Learn More
+## ფიჩერები
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+### ფილტრის გვერდითი პანელი (`FilterSidebar`)
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+- ტრანსპორტის ტიპის ტაბები (მანქანა / ტექნიკა / მოტო) — ცვლის ხილულ მწარმოებლებსა და კატეგორიებს
+- გარიგების ტიპი (იყიდება / ქირავდება)
+- მწარმოებელი (ძებნადი)
+- კატეგორია
+- ფასი — `from` / `to`, ფონზე GEL/USD გადართვით; ციფრები ფორმატდება ათასების გამყოფით
+- "ძებნა" ღილაკი ცოცხალ count-ს აჩვენებს pending ფილტრებზე (`/products/count`-ის გავლით, debounce 300 ms); ჩატვირთვისას spinner
+
+### ლისტინგების ჰედერი (`CarList`)
+
+- პერიოდისა და სორტირების Select-ები
+- მობილზე: ფილტრის ღილაკი + ცოცხალი pill-ები გამოყენებული ფილტრებისთვის (X-ით აიხსნება)
+- პაგინაცია (`meta.last_page`-დან); გვერდის შეცვლისას smooth scroll ზევით
+
+### ბარათი (`CarCard`)
+
+- ფასი (GEL ან USD, currency-ის მიხედვით) და განბაჟების სტატუსი (`#26B753` მწვანე ან `#FF3B30` წითელი ღირებულებით — გადათვლა engine_volume + age-დან)
+- VIP-ის ბეიჯი — VIP `#4A6CFA`, VIP+ `#FEC900`, S-VIP `#FF8600`; tier-ი `order_number`-დან (10/15/20)
+- სტიკერები — `stickers`-ის prime-ფაქტორიზაცია (3, 5, 7, 11, ... → ქართული label-ი), დივაიდერის ქვემოთ
+- `prom_color === 1` ბარათს ანიჭებს `bg-[#F0F9F7] / border-[#59D8C9]` ფერებს
+- ანალიტიკა: Hot icon + `X ნახვა • Y დღის წინ` (წამები/წუთები/საათები/დღეები)
+- მობილ ლეიაუტი: VIP + სათაური ერთ ხაზზე, ფასი/განბაჟება მე-2 ხაზზე, შემდეგ სურათი (Heart icon ზედა მარჯვენაში), 6 სტატი (2 სვეტი, ხატულების გარეშე), დივაიდერი, ანალიტიკა + 2 ხატულა
+
+### სხვა
+
+- VIP listings ბუბლირდება გვერდის ზევით (stable client-side sort by `vipTier` desc)
+- მობილური ფილტრის drawer-ი full-screen, მარცხნიდან გადმოდის
+- `bg-canvas`, `border-line`, `success`, `danger` — დარჩენილი semantic ფერები; დანარჩენი ყველაფერი არბიტრალური hex-ით (`bg-[#FF6B00]`-ის სტილში)
+
+## შენიშვნები
+
+- CRA-ის CI რეჟიმი (`CI=true npm run build`) გადის სუფთად.
+- API-ის გარკვეული ენდპოინტები Cloudflare-ის გასვლის შემოწმებას ექვემდებარება — `static.my.ge`-ის ფაილები ხელმისაწვდომია, ხოლო `api2.myauto.ge` მუშაობს იმ ბრაუზერებიდან, რომლებსაც `cf_clearance` cookie უკვე აქვთ. პროდაქშენ წყვეტა მოითხოვს უკანა მხარეს ან CORS პროქსის.
